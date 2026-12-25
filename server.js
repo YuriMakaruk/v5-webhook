@@ -9,6 +9,11 @@ const telegramToken = process.env.TELEGRAM_BOT_TOKEN; // Your bot's token obtain
 
 // Construct the Telegram API URL for sending a message
 const url = `https://api.telegram.org/bot${telegramToken}/sendMessage`;
+const configuredDailyLimit = process.env.DAILY_LIMIT_UAH;
+const DAILY_LIMIT_UAH = configuredDailyLimit ? Number(configuredDailyLimit) : 625;
+if (!Number.isFinite(DAILY_LIMIT_UAH) || DAILY_LIMIT_UAH < 0) {
+    throw new Error('DAILY_LIMIT_UAH must be a non-negative number.');
+}
 
 // Your custom function that does a calculation
 async function performFunction() {
@@ -56,7 +61,13 @@ async function performFunction() {
             }
         });
 
-        const totalUAH = total / 100; // Convert total to UAH
+        const totalUAH = Math.abs(total) / 100; // Convert total to UAH
+        const overToday = Math.max(0, Math.round((totalUAH - DAILY_LIMIT_UAH) * 100) / 100);
+        const tomorrowLimit = Math.max(0, DAILY_LIMIT_UAH - overToday);
+        const spendingStatus = overToday > 0
+            ? `Over today's limit by ${overToday.toFixed(2)} UAH.`
+            : `Under today's limit by ${Math.max(0, DAILY_LIMIT_UAH - totalUAH).toFixed(2)} UAH.`;
+        const dailySummary = `Spent today / today's limit: ${totalUAH.toFixed(2)} / ${DAILY_LIMIT_UAH.toFixed(2)} UAH.\n${spendingStatus}\nTomorrow's limit: ${tomorrowLimit.toFixed(2)} UAH.`;
         console.log('Total amount from all transactions today:', totalUAH.toFixed(2), 'UAH');
 
         // Prepare the detailed transaction list for Telegram message
@@ -72,7 +83,9 @@ async function performFunction() {
                 chat_id: chatId,
                 text: `Today's total expenses are ${totalUAH.toFixed(2)} UAH. 
 Date and time: ${localTime}. 
-Transaction details: ${transactionText}`
+Transaction details: ${transactionText}
+
+${dailySummary}`
             })
         });
 

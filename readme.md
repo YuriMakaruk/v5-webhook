@@ -26,17 +26,23 @@ A Node.js application that processes real-time transaction data from Monobank an
    npm install
    ```
 
-3. **Configuration**: Create a `.env` file:
+3. **Configuration**: Set these environment variables in the Render service settings:
    ```properties
    CHAT_ID=<your-telegram-chat-id>
    TELEGRAM_BOT_TOKEN=<your-telegram-bot-token>
    MONOBANK_BOT_TOKEN=<your-monobank-api-token>
    ALLOWED_ACCOUNT=<your-monobank-account-id>
    ALLOWED_ACCOUNT_TWO=<your-second-monobank-account-id>
+   DAILY_LIMIT_UAH=625
    VIBER_BOT_TOKEN=<your-viber-bot-token>
    VIBER_GROUP_ID=<your-viber-group-id>
    PORT=3000
    ```
+   The service reads environment variables from Render; it does not load a local `.env` file.
+
+`DAILY_LIMIT_UAH` is optional and defaults to `625`.
+
+The Telegram message compares all debit transactions from `ALLOWED_ACCOUNT` with the daily limit. It does not exclude required bills, so its total may differ from the budget page.
 
 ---
 
