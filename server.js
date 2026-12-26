@@ -14,6 +14,7 @@ const DAILY_LIMIT_UAH = configuredDailyLimit ? Number(configuredDailyLimit) : 62
 if (!Number.isFinite(DAILY_LIMIT_UAH) || DAILY_LIMIT_UAH < 0) {
     throw new Error('DAILY_LIMIT_UAH must be a non-negative number.');
 }
+let latestPageDailyLimit = null;
 
 // Your custom function that does a calculation
 async function performFunction() {
@@ -62,12 +63,13 @@ async function performFunction() {
         });
 
         const totalUAH = Math.abs(total) / 100; // Convert total to UAH
-        const overToday = Math.max(0, Math.round((totalUAH - DAILY_LIMIT_UAH) * 100) / 100);
-        const tomorrowLimit = Math.max(0, DAILY_LIMIT_UAH - overToday);
+        const dailyLimit = latestPageDailyLimit ? latestPageDailyLimit.amount : DAILY_LIMIT_UAH;
+        const overToday = Math.max(0, Math.round((totalUAH - dailyLimit) * 100) / 100);
+        const tomorrowLimit = Math.max(0, dailyLimit - overToday);
         const spendingStatus = overToday > 0
             ? `Over today's limit by ${overToday.toFixed(2)} UAH.`
-            : `Under today's limit by ${Math.max(0, DAILY_LIMIT_UAH - totalUAH).toFixed(2)} UAH.`;
-        const dailySummary = `Spent today / today's limit: ${totalUAH.toFixed(2)} / ${DAILY_LIMIT_UAH.toFixed(2)} UAH.\n${spendingStatus}\nTomorrow's limit: ${tomorrowLimit.toFixed(2)} UAH.`;
+            : `Under today's limit by ${Math.max(0, dailyLimit - totalUAH).toFixed(2)} UAH.`;
+        const dailySummary = `Spent today / today's limit: ${totalUAH.toFixed(2)} / ${dailyLimit.toFixed(2)} UAH.\n${spendingStatus}\nTomorrow's limit: ${tomorrowLimit.toFixed(2)} UAH.`;
         console.log('Total amount from all transactions today:', totalUAH.toFixed(2), 'UAH');
 
         // Prepare the detailed transaction list for Telegram message
@@ -187,6 +189,24 @@ async function fetchAccountTwo() {
 }
 
 let isProcessing = false;
+
+app.post('/daily-limit', (req, res) => {
+    const expectedToken = process.env.DAILY_SUMMARY_TOKEN;
+    if (!expectedToken) {
+        return res.status(503).json({error: 'DAILY_SUMMARY_TOKEN is not configured.'});
+    }
+    if (req.get('X-Daily-Summary-Token') !== expectedToken) {
+        return res.sendStatus(401);
+    }
+
+    const amount = req.body && req.body.dailyLimit;
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 || amount > 10000000) {
+        return res.status(400).json({error: 'Daily limit must be a non-negative UAH amount.'});
+    }
+
+    latestPageDailyLimit = {amount:Math.round(amount * 100) / 100, updatedAt:Date.now()};
+    return res.sendStatus(204);
+});
 
 app.post('/webhook', async (req, res) => {
     if (isProcessing) {

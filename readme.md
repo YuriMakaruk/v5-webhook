@@ -34,15 +34,16 @@ A Node.js application that processes real-time transaction data from Monobank an
    ALLOWED_ACCOUNT=<your-monobank-account-id>
    ALLOWED_ACCOUNT_TWO=<your-second-monobank-account-id>
    DAILY_LIMIT_UAH=625
+   DAILY_SUMMARY_TOKEN=<a-private-random-key>
    VIBER_BOT_TOKEN=<your-viber-bot-token>
    VIBER_GROUP_ID=<your-viber-group-id>
    PORT=3000
    ```
    The service reads environment variables from Render; it does not load a local `.env` file.
 
-`DAILY_LIMIT_UAH` is optional and defaults to `625`.
+`DAILY_LIMIT_UAH` is optional and defaults to `625`. When the local budget page is connected with `DAILY_SUMMARY_TOKEN`, its calculated daily limit overrides this fallback in Telegram. The page sends only the limit, not its Monobank token or transactions.
 
-The Telegram message compares all debit transactions from `ALLOWED_ACCOUNT` with the daily limit. It does not exclude required bills, so its total may differ from the budget page.
+To connect the local budget page, set the same private `DAILY_SUMMARY_TOKEN` in Render and in the page's **Use this daily limit in Telegram** section. Keep the budget page open to send limit changes. The Telegram service calculates spending from all debit transactions from `ALLOWED_ACCOUNT`; it does not exclude required bills, so its spent total may differ from the page.
 
 ---
 
