@@ -65,7 +65,9 @@ async function performFunction() {
         const totalUAH = Math.abs(total) / 100; // Convert total to UAH
         const dailyLimit = latestPageDailyLimit ? latestPageDailyLimit.amount : DAILY_LIMIT_UAH;
         const overToday = Math.max(0, Math.round((totalUAH - dailyLimit) * 100) / 100);
-        const tomorrowLimit = Math.max(0, dailyLimit - overToday);
+        const tomorrowLimit = latestPageDailyLimit && Number.isFinite(latestPageDailyLimit.tomorrowLimit)
+            ? latestPageDailyLimit.tomorrowLimit
+            : Math.max(0, dailyLimit - overToday);
         const spendingStatus = overToday > 0
             ? `Over today's limit by ${overToday.toFixed(2)} UAH.`
             : `Under today's limit by ${Math.max(0, dailyLimit - totalUAH).toFixed(2)} UAH.`;
@@ -204,8 +206,31 @@ app.post('/daily-limit', (req, res) => {
         return res.status(400).json({error: 'Daily limit must be a non-negative UAH amount.'});
     }
 
-    latestPageDailyLimit = {amount:Math.round(amount * 100) / 100, updatedAt:Date.now()};
+    const tomorrowLimit = req.body && req.body.tomorrowLimit;
+    if (tomorrowLimit !== undefined && (typeof tomorrowLimit !== 'number' || !Number.isFinite(tomorrowLimit) || tomorrowLimit < 0 || tomorrowLimit > 10000000)) {
+        return res.status(400).json({error: 'Tomorrow limit must be a non-negative UAH amount.'});
+    }
+
+    latestPageDailyLimit = {
+        amount:Math.round(amount * 100) / 100,
+        tomorrowLimit: tomorrowLimit === undefined ? null : Math.round(tomorrowLimit * 100) / 100,
+        updatedAt:Date.now()
+    };
     return res.sendStatus(204);
+});
+
+app.get('/daily-limit-status', (req, res) => {
+    const expectedToken = process.env.DAILY_SUMMARY_TOKEN;
+    if (!expectedToken) {
+        return res.status(503).json({error: 'DAILY_SUMMARY_TOKEN is not configured.'});
+    }
+    if (req.get('X-Daily-Summary-Token') !== expectedToken) {
+        return res.sendStatus(401);
+    }
+    if (!latestPageDailyLimit) {
+        return res.status(404).json({error: 'No daily limit has been synced.'});
+    }
+    return res.json(latestPageDailyLimit);
 });
 
 app.post('/webhook', async (req, res) => {
